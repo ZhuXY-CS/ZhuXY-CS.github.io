@@ -100,7 +100,12 @@
     const pixelScale = width / surface.clientWidth;
 
     for (const [code, polygons, position, color] of map.outlines) {
-      if (position && map.visits.has(code)) {
+      if (map.byCountry.has(code)) {
+        for (const region of map.byCountry.get(code)) {
+          const [x, y] = project(region.position);
+          marks.push({code: region.code, x, y});
+        }
+      } else if (position && map.visits.has(code)) {
         const [x, y] = project(position);
         marks.push({code, x, y});
       }
@@ -149,7 +154,7 @@
     }
 
     for (const {code, x, y} of marks) {
-      const radius = (code === activeRegion ? 6 : 4) * pixelScale;
+      const radius = (code === activeRegion ? 6 : code.length > 2 ? 3.5 : 4) * pixelScale;
       context.fillStyle = markerColor;
       context.strokeStyle = '#fff';
       context.lineWidth = 2 * pixelScale;
@@ -174,7 +179,16 @@
     const canvasBox = canvas.getBoundingClientRect();
     const x = (event.clientX - canvasBox.left) * width / canvasBox.width;
     const y = (event.clientY - canvasBox.top) * height / canvasBox.height;
-    const hit = marks.find(mark => Math.hypot(mark.x - x, mark.y - y) <= 9 * pixelScale) ??
+    let closest;
+    let distance = 9 * pixelScale;
+    for (const mark of marks) {
+      const delta = Math.hypot(mark.x - x, mark.y - y);
+      if (delta < distance) {
+        closest = mark;
+        distance = delta;
+      }
+    }
+    const hit = closest ??
       regions.find(region => region.code && x >= region.left && x <= region.right &&
         y >= region.top && y <= region.bottom && context.isPointInPath(region.path, x, y, 'evenodd'));
     if (!hit) {
@@ -185,11 +199,14 @@
     if (hit.code !== view.activeRegion) {
       view.activeRegion = hit.code;
       paintMap(view);
-      tooltipName.textContent = names.of(hit.code);
-      const visits = map.visits.get(hit.code) ?? 0;
-      tooltipCount.textContent = map.hasSummary
-        ? `${format.format(visits)} ${visits === 1 ? 'visit' : 'visits'} recorded`
-        : 'Visit total unavailable';
+      const region = map.regions.get(hit.code);
+      const country = hit.code.slice(0, 2);
+      const total = map.visits.get(country) ?? 0;
+      const visits = region ? region.views : total;
+      tooltipName.textContent = region ? `${region.name}, ${country}` : names.of(country);
+      const label = `${format.format(visits)} ${visits === 1 ? 'visit' : 'visits'}`;
+      tooltipCount.textContent = !map.hasSummary ? 'Visit total unavailable'
+        : region ? `${label} · ${format.format(total)} nationwide` : `${label} recorded`;
     }
 
     tooltip.hidden = false;
@@ -274,16 +291,32 @@
 
   async function showGeography() {
     const geography = fetchJson(panel.dataset.map);
-    const counts = Promise.resolve(recording).then(() => fetchJson(endpoint + '/countries'));
+    const counts = Promise.resolve(recording).then(() => fetchJson(endpoint + '/countries?regions=1'));
     const [outlines, summary] = await Promise.allSettled([geography, counts]);
 
-    const entries = summary.status === 'fulfilled' ? summary.value : [];
+    // The original Worker returns a flat array until regional tracking is enabled.
+    const data = summary.status === 'fulfilled' ? summary.value : [];
+    const entries = Array.isArray(data) ? data : data.countries;
+    const regions = new Map();
+    const byCountry = new Map();
+    if (data.regions?.length && panel.dataset.regions) {
+      const labels = await fetchJson(panel.dataset.regions).catch(() => ({}));
+      for (const {country, region, views} of data.regions) {
+        const code = `${country}-${region}`;
+        if (!labels[code]) continue;
+        const [name, longitude, latitude] = labels[code];
+        const item = {code, name, position: [longitude, latitude], views};
+        regions.set(code, item);
+        if (!byCountry.has(country)) byCountry.set(country, []);
+        byCountry.get(country).push(item);
+      }
+    }
     const visits = new Map(entries.map(({country, views}) => [country, views]));
     if (outlines.status === 'fulfilled') {
       map = {
         ...measureOutlines(outlines.value),
         outlines: outlines.value,
-        visits,
+        visits, regions, byCountry,
         hasSummary: summary.status === 'fulfilled'
       };
       panel.style.setProperty('--map-ratio', map.ratio);

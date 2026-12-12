@@ -1,6 +1,7 @@
 {% if site.reader_geography_url %}
 <section id="reader-geography" class="reader-geography" aria-label="Reader geography"
          data-endpoint="{{ site.reader_geography_url | escape }}"
+         data-regions="{{ '/assets/data/reader-regions.json' | relative_url }}"
          data-map="{{ '/assets/data/reader-countries.json' | relative_url }}?v=3">
   <div class="reader-geography-card">
     <div class="reader-geography-stage">
@@ -20,7 +21,7 @@
   </div>
   <dialog class="reader-geography-dialog" aria-label="Expanded visitor map">
     <div class="reader-geography-stage">
-      <div class="reader-geography-viewport" tabindex="0" aria-label="Hover or tap for country details. Zoom in to pan.">
+      <div class="reader-geography-viewport" tabindex="0" aria-label="Hover or tap for country or regional details. Zoom in to pan.">
         <canvas width="1440" height="578" role="img" aria-label="Enlarged world map of recorded visits"></canvas>
       </div>
       <div class="reader-geography-tooltip" aria-hidden="true" hidden>
