@@ -52,6 +52,24 @@ h2 {
   --affiliation-logo-size: 1.1em;
 }
 
+#about .research-availability {
+  margin: 0 0 1.2em;
+  padding: 0.55em 0.85em;
+  border-inline-start: 3px solid #3475ae;
+  border-radius: 0 5px 5px 0;
+  background: #f0f5fa;
+  color: #344e66;
+  font-size: 0.96em;
+  line-height: 1.6;
+  text-align: left;
+  hyphens: none;
+}
+
+#about .research-availability strong {
+  display: inline !important;
+  color: #215b8b;
+}
+
 #education .education-heading .affiliation-logo--university {
   --affiliation-logo-size: 1.2em;
 }
@@ -113,9 +131,7 @@ My research interests lie at the intersection of <strong>high-performance comput
     <li style="margin-bottom: 12px; line-height: 2.0 !important;"><strong>Efficient Multimodal Inference</strong> — Coordinating request scheduling, GPU memory management, and power control to meet latency targets and reduce energy use when serving mixed text and image generation requests.</li>
 </ul>
 
-<br>
-
-<strong>I am currently seeking PhD/RA opportunities</strong>
+<div class="research-availability">Currently seeking <strong>PhD</strong> and <strong>Research Assistant (RA)</strong> opportunities.</div>
 
 </div>
 
