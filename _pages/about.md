@@ -113,9 +113,9 @@ h2 {
 
 <div class="academic-prose">
 
-I recently received a master's degree from the <a href="https://cs.ustc.edu.cn"><span class="affiliation-label"><img class="affiliation-logo" src="/images/ustc-cs-emblem.png" alt="">School</span> of Computer Science and Technology</a> at the <a href="https://ustc.edu.cn/"><span class="affiliation-label"><img class="affiliation-logo affiliation-logo--university" src="/images/ustc_logo2_01.jpg" alt="">University</span> of Science and Technology of China (USTC)</a>.
+I recently received a Master of Engineering in Computer Science and Technology from the <a href="https://cs.ustc.edu.cn"><span class="affiliation-label"><img class="affiliation-logo" src="/images/ustc-cs-emblem.png" alt="">School</span> of Computer Science and Technology</a> at the <a href="https://ustc.edu.cn/"><span class="affiliation-label"><img class="affiliation-logo affiliation-logo--university" src="/images/ustc_logo2_01.jpg" alt="">University</span> of Science and Technology of China (USTC)</a>.
 I was a member of the <a href="https://acsa.ustc.edu.cn/"><span class="affiliation-label"><img class="affiliation-logo affiliation-logo--lab" src="/images/acsa-emblem.png" alt="">Advanced</span> Computer Systems Architecture (ACSA) Laboratory</a>, which is led by <a href="https://cs.ustc.edu.cn/2020/0426/c23235a460072/page.htm">Professor Hong An</a>.
-Before that, I obtained my bachelor's degree in Computer Science from the <a href="https://cie.nwsuaf.edu.cn/en/index.htm"><span class="affiliation-label"><img class="affiliation-logo" src="/images/nwafu-cie-emblem.png" alt="">College</span> of Information Engineering</a> at <a href="https://en.nwsuaf.edu.cn/"><span class="affiliation-label"><img class="affiliation-logo affiliation-logo--university" src="/images/nwafu-circle_01.jpg" alt="">Northwest</span> A&amp;F University</a> in 2023.
+Before that, I obtained my Bachelor of Engineering in Computer Science and Technology from the <a href="https://cie.nwsuaf.edu.cn/en/index.htm"><span class="affiliation-label"><img class="affiliation-logo" src="/images/nwafu-cie-emblem.png" alt="">College</span> of Information Engineering</a> at <a href="https://en.nwsuaf.edu.cn/"><span class="affiliation-label"><img class="affiliation-logo affiliation-logo--university" src="/images/nwafu-circle_01.jpg" alt="">Northwest</span> A&amp;F University</a> in 2023.
 During my undergraduate studies, I joined the <a href="https://cie.nwsuaf.edu.cn/szdw/js/2014110093/index.htm"><span class="affiliation-label"><img class="affiliation-logo affiliation-logo--lab" src="/images/parallel-visual-processing-emblem.png" alt="">Parallel</span> and Visual Processing Laboratory</a> led by <a href="https://cie.nwsuaf.edu.cn/szdw/js/2014110093/index.htm">Professor Bin Liu</a>.
 
 <br>
@@ -149,7 +149,7 @@ My research interests lie at the intersection of <strong>high-performance comput
     <span class="education-date">2023–2026</span>
 </div>
 <ul style="list-style-type: disc; margin-left: 20px; margin-top: 8px; margin-bottom: 20px;">
-    <li style="margin-bottom: 12px; line-height: 2.2 !important;">Master's degree in Computer Science and Technology, <a href="https://cs.ustc.edu.cn"><span class="affiliation-label"><img class="affiliation-logo" src="/images/ustc-cs-emblem.png" alt="">School</span> of Computer Science and Technology</a></li>
+    <li style="margin-bottom: 12px; line-height: 2.2 !important;">Master of Engineering in Computer Science and Technology, <a href="https://cs.ustc.edu.cn"><span class="affiliation-label"><img class="affiliation-logo" src="/images/ustc-cs-emblem.png" alt="">School</span> of Computer Science and Technology</a></li>
     <li style="margin-bottom: 12px; line-height: 2.2 !important;">Lab: <a href="https://acsa.ustc.edu.cn/"><span class="affiliation-label"><img class="affiliation-logo affiliation-logo--lab" src="/images/acsa-emblem.png" alt="">Advanced</span> Computer Systems Architecture (ACSA) Laboratory</a>, led by <a href="https://cs.ustc.edu.cn/2020/0426/c23235a460072/page.htm">Professor Hong An</a></li>
 </ul>
 
@@ -158,7 +158,7 @@ My research interests lie at the intersection of <strong>high-performance comput
     <span class="education-date">2019–2023</span>
 </div>
 <ul style="list-style-type: disc; margin-left: 20px; margin-top: 8px; margin-bottom: 20px;">
-    <li style="margin-bottom: 12px; line-height: 2.2 !important;">Bachelor's degree in Computer Science and Technology, <a href="https://cie.nwsuaf.edu.cn/en/index.htm"><span class="affiliation-label"><img class="affiliation-logo" src="/images/nwafu-cie-emblem.png" alt="">College</span> of Information Engineering</a></li>
+    <li style="margin-bottom: 12px; line-height: 2.2 !important;">Bachelor of Engineering in Computer Science and Technology, <a href="https://cie.nwsuaf.edu.cn/en/index.htm"><span class="affiliation-label"><img class="affiliation-logo" src="/images/nwafu-cie-emblem.png" alt="">College</span> of Information Engineering</a></li>
     <li style="margin-bottom: 12px; line-height: 2.2 !important;">Lab: <a href="https://cie.nwsuaf.edu.cn/szdw/js/2014110093/index.htm"><span class="affiliation-label"><img class="affiliation-logo affiliation-logo--lab" src="/images/parallel-visual-processing-emblem.png" alt="">Parallel</span> and Visual Processing Laboratory</a>, led by <a href="https://cie.nwsuaf.edu.cn/szdw/js/2014110093/index.htm">Professor Bin Liu</a></li>
 </ul>
 
@@ -236,8 +236,8 @@ My research interests lie at the intersection of <strong>high-performance comput
   <li class="experience-entry">
     <span class="experience-date">Jul 2025 – Jan 2026</span>
     <div class="experience-body">
-      <div class="experience-heading"><strong class="experience-role">Research Assistant</strong> <span class="experience-separator" aria-hidden="true">&middot;</span> <span class="experience-note">Supervised by <a href="https://i.cs.hku.hk/~heming/">Prof. Heming Cui</a>.</span></div>
-      <div class="experience-organization">Systems and Networking Lab, <span class="affiliation-label"><img class="affiliation-logo affiliation-logo--university" src="/images/hku-logo-eps_01.jpg" alt="">The University</span> of Hong Kong</div>
+      <div class="experience-heading"><strong class="experience-role">Research Assistant</strong> <span class="experience-separator" aria-hidden="true">&middot;</span> <span class="experience-organization">Systems and Networking Lab</span></div>
+      <div class="experience-organization"><a href="https://www.cds.hku.hk/"><span class="affiliation-label"><img class="affiliation-logo" src="/images/hku-cds-emblem.png" alt="">School</span> of Computing and Data Science</a>, <span class="affiliation-label"><img class="affiliation-logo affiliation-logo--university" src="/images/hku-logo-eps_01.jpg" alt="">The University</span> of Hong Kong</div>
     </div>
   </li>
   <li class="experience-entry">
@@ -277,8 +277,8 @@ My research interests lie at the intersection of <strong>high-performance comput
   <li class="experience-entry">
     <span class="experience-date">2019 – 2020</span>
     <div class="experience-body">
-      <strong class="experience-role">Staff Member</strong>
-      <div class="experience-organization">New Media Center, <span class="affiliation-label"><img class="affiliation-logo affiliation-logo--university" src="/images/nwafu-circle_01.jpg" alt="">Northwest</span> A&amp;F University</div>
+      <div class="experience-heading"><strong class="experience-role">Staff Member</strong> <span class="experience-separator" aria-hidden="true">&middot;</span> <span class="experience-organization">New Media Center</span></div>
+      <div class="experience-organization"><a href="https://cie.nwsuaf.edu.cn/en/index.htm"><span class="affiliation-label"><img class="affiliation-logo" src="/images/nwafu-cie-emblem.png" alt="">College</span> of Information Engineering</a>, <span class="affiliation-label"><img class="affiliation-logo affiliation-logo--university" src="/images/nwafu-circle_01.jpg" alt="">Northwest</span> A&amp;F University</div>
     </div>
   </li>
 </ul>
