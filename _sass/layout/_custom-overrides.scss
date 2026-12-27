@@ -918,13 +918,13 @@ hr {
 }
 
 /* 平滑滚动行为 */
-html {
-  scroll-behavior: smooth !important;
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
 }
 
 /* 区块间距 - 为锚点跳转留出导航栏高度 */
-section[id] {
-  scroll-margin-top: 70px !important;
+section[id], .page__content :is(h2, h3, h4)[id] {
+  scroll-margin-top: $masthead-height;
 }
 
 /* 区块标题样式增强 */

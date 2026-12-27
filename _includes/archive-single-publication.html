@@ -12,12 +12,8 @@
       {% if post.badge %}
         <div class="badge {{ post.badge_class | default: 'badge-conference' }}">{{ post.badge }}</div>
       {% endif %}
-      {% if post.image %}
-        <img src="{{ post.image }}" alt="{{ title }}" width="100%">
-      {% else %}
-        <!-- 默认占位图片 -->
-        <img src="/images/publications/placeholder.svg" alt="{{ title }}" width="100%">
-      {% endif %}
+      {% assign thumbnail = post.image | default: '/images/publications/placeholder.svg' %}
+      {% include archive-thumbnail.html src=thumbnail title=title %}
     </div>
   </div>
 

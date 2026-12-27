@@ -12,14 +12,8 @@
       {% if post.badge %}
         <div class="badge {{ post.badge_class | default: 'badge-project' }}">{{ post.badge }}</div>
       {% endif %}
-      {% if post.image %}
-        <img src="{{ post.image }}" alt="{{ title }}" width="100%">
-      {% elsif post.thumbnail %}
-        <img src="{{ post.thumbnail }}" alt="{{ title }}" width="100%">
-      {% else %}
-        <!-- 默认项目占位图片 -->
-        <img src="/images/projects/placeholder.svg" alt="{{ title }}" width="100%">
-      {% endif %}
+      {% assign thumbnail = post.image | default: post.thumbnail | default: '/images/projects/placeholder.svg' %}
+      {% include archive-thumbnail.html src=thumbnail title=title %}
     </div>
   </div>
 

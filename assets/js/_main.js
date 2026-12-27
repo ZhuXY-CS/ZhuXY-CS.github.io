@@ -4,26 +4,22 @@
 
 $(document).ready(function(){
   // These should be the same as the settings in _variables.scss
-  scssLarge = 925; // pixels
+  var scssLarge = 925; // pixels
 
-  // Sticky footer
-  var bumpIt = function() {
-      $("body").css("margin-bottom", $(".page__footer").outerHeight(true));
-    },
-    didResize = false;
-
-  bumpIt();
-
-  $(window).resize(function() {
-    didResize = true;
-  });
-  setInterval(function() {
-    if (didResize) {
-      didResize = false;
-      bumpIt();
+  // Only layouts with a sticky footer need to reserve space for it.
+  var footer = document.querySelector('.page__footer');
+  if (footer && !document.body.classList.contains('homepage')) {
+    var reserveFooter = function() {
+      document.body.style.marginBottom = $(footer).outerHeight(true) + 'px';
+    };
+    reserveFooter();
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(reserveFooter).observe(footer);
+    } else {
+      window.addEventListener('resize', reserveFooter);
     }
-  }, 250);
-  
+  }
+
   // FitVids init
   if (typeof $.fn.fitVids !== 'undefined') {
     $("#main").fitVids();
@@ -36,14 +32,11 @@ $(document).ready(function(){
   });
 
   // Restore the follow menu if toggled on a window resize
-  jQuery(window).on('resize', function() {
-    if ($('.author__urls.social-icons').css('display') == 'none' && $(window).width() >= scssLarge) {
-      $(".author__urls").css('display', 'block')
-    }
-  });    
-
-  // init smooth scroll, this needs to be slightly more than then fixed masthead height
-  $("a").smoothScroll({offset: -65});
+  if (!document.body.classList.contains('homepage')) {
+    jQuery(window).on('resize', function() {
+      if ($(window).width() >= scssLarge) $(".author__urls").css('display', '');
+    });
+  }
 
   // add lightbox class to all image links
   $("a[href$='.jpg'],a[href$='.jpeg'],a[href$='.JPG'],a[href$='.png'],a[href$='.gif']").addClass("image-popup");

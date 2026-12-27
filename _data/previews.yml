@@ -1,0 +1,45 @@
+# Keyed by the original front matter URL. Unlisted images use their original.
+"/images/publications/Chunk-GradComp.png":
+  src: "/images/previews/Chunk-GradComp.webp"
+  width: 720
+  height: 291
+"/images/publications/swPredicter.jpg":
+  src: "/images/previews/swPredicter.webp"
+  width: 720
+  height: 270
+"/images/publications/swformer.jpg":
+  src: "/images/previews/swformer.webp"
+  width: 720
+  height: 363
+"/images/publications/swattention.jpg":
+  src: "/images/previews/swattention.webp"
+  width: 720
+  height: 357
+"/images/publications/lad-net.jpg":
+  src: "/images/previews/lad-net.webp"
+  width: 720
+  height: 277
+"/images/publications/als-net.jpg":
+  src: "/images/previews/als-net.webp"
+  width: 720
+  height: 267
+"/images/publications/apple-yolo.jpg":
+  src: "/images/previews/apple-yolo.webp"
+  width: 720
+  height: 292
+"/images/publications/cgan-irb.jpg":
+  src: "/images/previews/cgan-irb.webp"
+  width: 720
+  height: 299
+"/images/projects/apple-inspection-robot.jpg":
+  src: "/images/previews/apple-inspection-robot.webp"
+  width: 720
+  height: 455
+"/images/projects/apple-disease-monitoring.png":
+  src: "/images/previews/apple-disease-monitoring.webp"
+  width: 720
+  height: 509
+"/images/projects/cloud-disease-detection.jpg":
+  src: "/images/previews/cloud-disease-detection.webp"
+  width: 720
+  height: 240
