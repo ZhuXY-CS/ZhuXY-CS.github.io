@@ -419,7 +419,7 @@ body.homepage {
       margin: 0;
       padding: 0.3rem 0.5rem;
       width: auto;
-      max-width: 100%;
+      max-width: unquote("min(16rem, 100%)");
       min-height: 36px;
       color: var(--map-ink);
       border: 1px solid var(--map-border);
@@ -497,7 +497,7 @@ body.homepage {
     .reader-geography-summary {
       padding: 0.5rem 0.65rem;
       font-size: 0.8125rem;
-      select { width: 100%; font-size: 1rem; min-height: 44px; }
+      select { width: 100%; max-width: 100%; font-size: 1rem; min-height: 44px; }
     }
     .reader-geography-key i { width: 0.6rem; }
   }

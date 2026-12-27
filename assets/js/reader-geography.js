@@ -182,6 +182,11 @@
         if (area.code !== highlight && area.country !== highlight) continue;
         context.fill(area.path, 'evenodd');
         context.stroke(area.path);
+        if (scope !== 'world' && (!area.label || ['US-DC', 'CA-PE', 'CN-SH'].includes(area.code))) {
+          context.beginPath();
+          context.arc(area.x, area.y, unit * 7, 0, 2 * Math.PI);
+          context.stroke();
+        }
       }
     }
     context.font = font;
@@ -212,6 +217,7 @@
   function summaryText() {
     if (scope === 'world') {
       if (!hasSummary) return describe();
+      if (selected) return `${names.of(selected)} · ${visitLabel(visits.get(selected))}`;
       const count = visits.size;
       return `${visitLabel(total)} · ${count} ${count === 1 ? 'country or region' : 'countries and regions'}`;
     }
@@ -266,10 +272,10 @@
     }
     const country = hit.country || hit.code;
     if (event.type === 'click' && scope === 'world' && regions.has(country)) {
-      changeView(country);
+      changeView(country, hit.country ? hit.code : undefined);
       return;
     }
-    if (event.type === 'click' && hit.country) {
+    if (event.type === 'click' && (hit.country || visits.has(hit.code))) {
       selected = hit.code;
       picker.value = selected;
       status.textContent = summaryText();
@@ -289,9 +295,9 @@
     tooltip.style.top = `${Math.max(6, top)}px`;
   }
 
-  function changeView(next) {
+  function changeView(next, initialSelection) {
     scope = next;
-    selected = undefined;
+    selected = initialSelection;
     panel.style.setProperty('--map-ratio', ratios[scope]);
     for (const button of buttons) {
       button.setAttribute('aria-pressed', String(button.dataset.view === scope));
@@ -304,7 +310,8 @@
 
   function updateSummary() {
     const parts = regions.get(scope);
-    picker.hidden = !parts;
+    picker.hidden = !parts && !hasSummary;
+    picker.setAttribute('aria-label', parts ? 'Find a state, province or territory' : 'Visits by country or region');
     picker.replaceChildren();
     if (parts) {
       const prompt = {CN: 'Select a province or region', US: 'Select a state or D.C.', CA: 'Select a province or territory'};
@@ -313,19 +320,29 @@
         const label = hasRegions ? `${part.name} · ${visitLabel(part.views)}` : part.name;
         picker.add(new Option(label, part.code));
       }
-      picker.value = selected || '';
+    } else if (hasSummary) {
+      picker.add(new Option('Visits by country or region', ''));
+      for (const [code, count] of [...visits].sort((a, b) => b[1] - a[1])) {
+        picker.add(new Option(`${names.of(code)} · ${visitLabel(count)}`, code));
+      }
     }
+    picker.value = selected || '';
     legend.hidden = !hasSummary || (parts ? !parts.some(r => r.views) : !total);
     status.textContent = summaryText();
   }
 
   picker.addEventListener('change', () => {
+    if (scope === 'world' && regions.has(picker.value)) {
+      changeView(picker.value);
+      return;
+    }
     selected = picker.value;
     clearInspection();
     status.textContent = summaryText();
     paint();
     if (zoom === 1 || !selected) return;
     const area = drawing.areas.find(a => a.code === selected);
+    if (!area || !Number.isFinite(area.x)) return;
     viewport.scrollLeft = area.x / drawing.unit - viewport.clientWidth / 2;
     viewport.scrollTop = area.y / drawing.unit - viewport.clientHeight / 2;
   });
