@@ -1,20 +1,34 @@
 (() => {
   const panel = document.getElementById('reader-geography');
-  const status = panel.querySelector('[role="status"]');
-  const expand = panel.querySelector('.reader-geography-expand');
+  const card = panel.querySelector('.reader-geography-card');
+  const status = card.querySelector('[role="status"]');
+  const buttons = card.querySelectorAll('[data-view]');
+  const picker = card.querySelector('select');
+  const legend = card.querySelector('.reader-geography-key');
+  const expand = card.querySelector('.reader-geography-expand');
+  const stage = card.querySelector('.reader-geography-stage');
+  const viewport = stage.querySelector('.reader-geography-viewport');
+  const canvas = stage.querySelector('canvas');
+  const context = canvas.getContext('2d');
+  const tooltip = stage.querySelector('.reader-geography-tooltip');
   const dialog = panel.querySelector('dialog');
-  const viewport = dialog.querySelector('.reader-geography-viewport');
-  const overview = bindMap(panel.querySelector('.reader-geography-card .reader-geography-stage'));
-  const detail = bindMap(dialog.querySelector('.reader-geography-stage'));
-  const enlarged = detail.canvas;
-  const zoomControls = dialog.querySelector('.reader-geography-zoom');
-  const zoomOut = zoomControls.querySelector('[data-zoom="out"]');
-  const zoomIn = zoomControls.querySelector('[data-zoom="in"]');
-  const zoomReset = zoomControls.querySelector('[data-zoom="reset"]');
-  const zoomLevel = zoomControls.querySelector('output');
+  const zoomOut = dialog.querySelector('[data-zoom="out"]');
+  const zoomIn = dialog.querySelector('[data-zoom="in"]');
+  const zoomReset = dialog.querySelector('[data-zoom="reset"]');
+  const zoomLevel = dialog.querySelector('output');
+  const countries = [];
+  const regions = new Map();
+  const visits = new Map();
+  let hasSummary = false;
+  let hasRegions = false;
+  let loading = true;
+  let scope = 'world';
   let zoom = 1;
-  let map;
+  let drawing;
   let drag;
+  let selected;
+  let active;
+  let total = 0;
   const endpoint = panel.dataset.endpoint;
   const names = typeof Intl.DisplayNames === 'function'
     ? new Intl.DisplayNames('en', {type: 'region'})
@@ -22,9 +36,17 @@
   const format = new Intl.NumberFormat('en');
 
   const fetchJson = async url => {
-    const response = await fetch(url, {credentials: 'omit', referrerPolicy: 'no-referrer'});
-    if (!response.ok) throw new Error('Reader geography request failed');
-    return response.json();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(url, {
+        credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal
+      });
+      if (!response.ok) throw new Error('Reader geography request failed');
+      return await response.json();
+    } finally {
+      clearTimeout(timeout);
+    }
   };
 
   const privateMode = navigator.globalPrivacyControl === true || navigator.doNotTrack === '1';
@@ -39,199 +61,295 @@
   record();
   document.addEventListener('visibilitychange', record);
 
-  const palette = ['#a5bfd9', '#a9c8a9', '#deb6a3', '#e0cd91', '#c4b8d5', '#9fc6c8'];
-  const markerColor = '#213e57';
-  const inset = 0.012;
+  const visitLabel = n => `${format.format(n)} ${n === 1 ? 'visit' : 'visits'}`;
+  const palette = ['#97d6dc', '#57b4c6', '#3089b1', '#20638f', '#183f68'];
+  const land = '#d4e1eb';
+  const ratios = {world: 2.49, CN: 1.45, US: 1.8, CA: 1.52};
+  // West, east, south and north bounds. Alaska and Hawaii have their own insets.
+  const extents = {
+    world: [-184, 184, -60, 88],
+    CN: [71, 137, 16, 56],
+    US: [-126.5, -65.5, 23, 51],
+    CA: [-144, -50, 39, 85]
+  };
+  const insets = {
+    'US-AK': [-180, -128, 50, 73, 0.025, 0.755, 0.185, 0.225],
+    'US-HI': [-161, -154, 18, 23, 0.225, 0.845, 0.095, 0.115]
+  };
 
-  function measureOutlines(outlines) {
-    let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
-    for (const [, polygons] of outlines) {
-      for (const polygon of polygons) {
-        for (const ring of polygon) {
-          for (const [longitude, latitude] of ring) {
-            west = Math.min(west, longitude);
-            east = Math.max(east, longitude);
-            south = Math.min(south, latitude);
-            north = Math.max(north, latitude);
-          }
-        }
-      }
-    }
-    const ratio = 1 / ((north - south) / (east - west) * (1 - 2 * inset) + 2 * inset);
-    return {west, east, north, ratio};
+  function projectArea(item, width, height) {
+    const bounds = scope === 'US' && insets[item.code] || extents[scope];
+    const [west, east, south, north, left = 0, top = 0, w = 1, h = 1] = bounds;
+    const sx = width * w / (east - west);
+    const sy = height * h / (north - south);
+    const dx = width * left - west * sx;
+    const dy = height * top + north * sy;
+    const path = new Path2D();
+    path.addPath(item.path, new DOMMatrix([sx, 0, 0, -sy, dx, dy]));
+    const [lon, lat] = item.position || [NaN, NaN];
+    return {...item, path, x: dx + lon * sx, y: dy - lat * sy};
   }
 
-  function bindMap(stage) {
-    const canvas = stage.querySelector('canvas');
-    const tooltip = stage.querySelector('.reader-geography-tooltip');
-    const view = {
-      stage, canvas, tooltip,
-      tooltipName: tooltip.querySelector('strong'),
-      tooltipCount: tooltip.querySelector('span')
-    };
-    canvas.addEventListener('pointermove', event => {
-      if (event.pointerType !== 'touch') inspectMap(event, view);
-    });
-    canvas.addEventListener('click', event => inspectMap(event, view));
-    canvas.addEventListener('pointerleave', event => {
-      if (event.pointerType !== 'touch') clearInspection(view);
-    });
-    return view;
+  function countryPath(polygons) {
+    const path = new Path2D();
+    for (const polygon of polygons) {
+      for (const ring of polygon) {
+        ring.forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y));
+        path.closePath();
+      }
+    }
+    return path;
   }
 
-  function drawMap(view) {
-    const surface = view.canvas;
-    const width = Math.min(4096, Math.round(surface.clientWidth * (window.devicePixelRatio || 1)));
-    if (!width || !map) return;
-    const height = Math.round(width / map.ratio);
-    surface.width = width;
-    surface.height = height;
-    const context = surface.getContext('2d');
-    if (!context) return;
-    const margin = width * inset;
-    const scale = (width - 2 * margin) / (map.east - map.west);
-    // Equirectangular projection keeps the meridians vertical at every latitude.
-    const project = ([longitude, latitude]) => [
-      margin + (longitude - map.west) * scale,
-      margin + (map.north - latitude) * scale
-    ];
-    const regions = [];
-    const marks = [];
-    const pixelScale = width / surface.clientWidth;
-
-    for (const [code, polygons, position, color] of map.outlines) {
-      if (map.byCountry.has(code)) {
-        for (const region of map.byCountry.get(code)) {
-          const [x, y] = project(region.position);
-          marks.push({code: region.code, x, y});
-        }
-      } else if (position && map.visits.has(code)) {
-        const [x, y] = project(position);
-        marks.push({code, x, y});
-      }
-      if (!polygons.length) continue;
-
-      const path = new Path2D();
-      let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
-      for (const polygon of polygons) {
-        for (const ring of polygon) {
-          ring.forEach((point, i) => {
-            const [x, y] = project(point);
-            left = Math.min(left, x);
-            right = Math.max(right, x);
-            top = Math.min(top, y);
-            bottom = Math.max(bottom, y);
-            if (i === 0) path.moveTo(x, y);
-            else path.lineTo(x, y);
-          });
-          path.closePath();
-        }
-      }
-      regions.push({code, path, left, right, top, bottom, color});
+  function makeDrawing() {
+    if (!canvas.clientWidth || !countries.length) return;
+    const width = Math.min(4096, Math.round(canvas.clientWidth * (window.devicePixelRatio || 1)));
+    const height = Math.round(width / ratios[scope]);
+    canvas.width = width;
+    canvas.height = height;
+    const areas = [];
+    const dots = [];
+    const unit = width / canvas.clientWidth;
+    const world = scope === 'world';
+    const counts = world ? visits.values() : regions.get(scope).map(r => r.views);
+    const max = Math.max(1, ...counts);
+    function shade(count) {
+      if (!count) return land;
+      const step = max === 1 ? 2 : Math.round(4 * Math.log(count) / Math.log(max));
+      return palette[step];
     }
 
-    view.drawing = {context, width, height, regions, marks, pixelScale};
-    paintMap(view);
+    for (const country of countries) {
+      if (!world && country.code !== scope) continue;
+      const parts = regions.get(country.code);
+      if (!parts) {
+        const area = projectArea(country, width, height);
+        area.color = shade(country.views);
+        areas.push(area);
+        if (country.views && country.position) dots.push(area);
+        continue;
+      }
+      const localized = parts.some(r => r.views);
+      for (const part of parts) {
+        const area = projectArea(part, width, height);
+        // Until a regional breakdown exists, show the national total only on the world map.
+        area.color = shade(world && !localized ? country.views : part.views);
+        areas.push(area);
+        if (world && part.views) dots.push(area);
+      }
+      if (world && !localized && country.views) dots.push(projectArea(country, width, height));
+    }
+
+    const font = `600 ${Math.max(10, Math.min(14, canvas.clientWidth / 62)) * unit}px "Trebuchet MS", sans-serif`;
+    context.font = font;
+    if (!world) placeLabels(areas, unit);
+    drawing = {areas, dots, unit, font};
+    paint();
   }
 
-  function paintMap({drawing, activeRegion}) {
-    const {context, width, height, regions, marks, pixelScale} = drawing;
-    context.clearRect(0, 0, width, height);
-    context.lineWidth = pixelScale * 0.85;
-    context.strokeStyle = '#f8fbfd';
-    for (const region of regions) {
-      context.fillStyle = palette[region.color] ?? '#c4ccd3';
-      context.fill(region.path, 'evenodd');
-      context.stroke(region.path);
+  function placeLabels(areas, unit) {
+    // Reserve space for places with visits first. Small areas are also in the picker.
+    const boxes = [];
+    for (const area of [...areas].sort((a, b) => b.views - a.views)) {
+      const label = scope === 'CN' ? area.name : area.code.slice(3);
+      const half = context.measureText(label).width / 2 + 3 * unit;
+      const {x, y} = area;
+      if (boxes.some(b => Math.abs(b.x - x) < b.half + half && Math.abs(b.y - y) < 16 * unit)) continue;
+      if (x < half || x + half > canvas.width || !context.isPointInPath(area.path, x, y, 'evenodd')) continue;
+      area.label = label;
+      boxes.push({x, y, half});
     }
-    const active = activeRegion && regions.find(region => region.code === activeRegion);
-    if (active) {
-      context.fillStyle = 'rgba(33, 62, 87, 0.15)';
-      context.strokeStyle = markerColor;
-      context.lineWidth = 1.2 * pixelScale;
-      context.fill(active.path, 'evenodd');
-      context.stroke(active.path);
-    }
+  }
 
-    for (const {code, x, y} of marks) {
-      const radius = (code === activeRegion ? 6 : code.length > 2 ? 3.5 : 4) * pixelScale;
-      context.fillStyle = markerColor;
-      context.strokeStyle = '#fff';
-      context.lineWidth = 2 * pixelScale;
+  function paint() {
+    if (!drawing) return;
+    const {areas, dots, unit, font} = drawing;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.lineJoin = 'round';
+    context.strokeStyle = '#fff';
+    for (const area of areas) {
+      context.lineWidth = unit * (scope !== 'world' ? 1.25 : area.country ? 0.5 : 0.8);
+      context.fillStyle = area.color;
+      context.fill(area.path, 'evenodd');
+      context.stroke(area.path);
+    }
+    const highlight = active || selected;
+    if (highlight) {
+      context.fillStyle = '#ffd68b';
+      context.strokeStyle = '#a55c09';
+      context.lineWidth = 1.15 * unit;
+      for (const area of areas) {
+        if (area.code !== highlight && area.country !== highlight) continue;
+        context.fill(area.path, 'evenodd');
+        context.stroke(area.path);
+      }
+    }
+    context.font = font;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    for (const area of areas) {
+      if (!area.label) continue;
+      const dark = palette.indexOf(area.color) >= 3 && highlight !== area.code;
+      // A halo keeps labels readable across coastlines and small administrative areas.
+      context.strokeStyle = dark ? area.color : highlight === area.code ? '#ffd68b' : '#f6f9fc';
+      context.lineWidth = 2.8 * unit;
+      context.strokeText(area.label, area.x, area.y);
+      context.fillStyle = dark ? '#fff' : '#1d435f';
+      context.fillText(area.label, area.x, area.y);
+    }
+    for (const {code, x, y} of dots) {
+      const size = canvas.clientWidth < 520 ? 2.1 : 3.1;
       context.beginPath();
-      context.arc(x, y, radius, 0, 2 * Math.PI);
+      context.arc(x, y, unit * (code === highlight ? size + 1.8 : size), 0, 2 * Math.PI);
+      context.fillStyle = '#143757';
+      context.strokeStyle = '#fff';
+      context.lineWidth = 1.35 * unit;
       context.fill();
       context.stroke();
     }
   }
 
-  function clearInspection(view) {
-    view.tooltip.hidden = true;
-    if (!view.activeRegion) return;
-    view.activeRegion = undefined;
-    paintMap(view);
+  function summaryText() {
+    if (scope === 'world') {
+      if (!hasSummary) return describe();
+      const count = visits.size;
+      return `${visitLabel(total)} · ${count} ${count === 1 ? 'country or region' : 'countries and regions'}`;
+    }
+    const nationwide = visits.get(scope) || 0;
+    const parts = regions.get(scope);
+    const match = parts.find(r => r.code === selected);
+    if (match) return `${match.name} · ${describe(match)}`;
+    if (!hasSummary) return describe();
+    const identified = parts.reduce((sum, part) => sum + part.views, 0);
+    const breakdown = hasRegions ? `${format.format(identified)} located by region` : 'Regional data unavailable';
+    return `${visitLabel(nationwide)} nationwide · ${breakdown}`;
   }
 
-  function inspectMap(event, view) {
-    if (drag || !view.drawing) return;
-    const {canvas, drawing, stage, tooltip, tooltipName, tooltipCount} = view;
-    const {context, width, height, regions, marks, pixelScale} = drawing;
-    const canvasBox = canvas.getBoundingClientRect();
-    const x = (event.clientX - canvasBox.left) * width / canvasBox.width;
-    const y = (event.clientY - canvasBox.top) * height / canvasBox.height;
+  function describe(area) {
+    if (loading) return 'Loading visit totals…';
+    if (!hasSummary) return 'Visit totals unavailable';
+    if (!area.country) return visitLabel(area.views);
+    const national = format.format(visits.get(area.country) || 0);
+    return hasRegions ? `${visitLabel(area.views)} recorded · ${national} nationwide`
+      : `Regional data unavailable · ${national} nationwide`;
+  }
+
+  function clearInspection() {
+    tooltip.hidden = true;
+    if (!active) return;
+    active = undefined;
+    paint();
+  }
+
+  function findArea(event) {
+    const box = canvas.getBoundingClientRect();
+    const x = (event.clientX - box.left) * canvas.width / box.width;
+    const y = (event.clientY - box.top) * canvas.height / box.height;
     let closest;
-    let distance = 9 * pixelScale;
-    for (const mark of marks) {
-      const delta = Math.hypot(mark.x - x, mark.y - y);
+    let distance = 5 * drawing.unit;
+    for (const dot of drawing.dots) {
+      const delta = Math.hypot(dot.x - x, dot.y - y);
       if (delta < distance) {
-        closest = mark;
+        closest = dot;
         distance = delta;
       }
     }
-    const hit = closest ??
-      regions.find(region => region.code && x >= region.left && x <= region.right &&
-        y >= region.top && y <= region.bottom && context.isPointInPath(region.path, x, y, 'evenodd'));
-    if (!hit) {
-      clearInspection(view);
-      return;
-    }
-
-    if (hit.code !== view.activeRegion) {
-      view.activeRegion = hit.code;
-      paintMap(view);
-      const region = map.regions.get(hit.code);
-      const country = hit.code.slice(0, 2);
-      const total = map.visits.get(country) ?? 0;
-      const visits = region ? region.views : total;
-      tooltipName.textContent = region ? `${region.name}, ${country}` : names.of(country);
-      const label = `${format.format(visits)} ${visits === 1 ? 'visit' : 'visits'}`;
-      tooltipCount.textContent = !map.hasSummary ? 'Visit total unavailable'
-        : region ? `${label} · ${format.format(total)} nationwide` : `${label} recorded`;
-    }
-
-    tooltip.hidden = false;
-    const stageBox = stage.getBoundingClientRect();
-    const edge = 8;
-    const offset = 14;
-    const left = event.clientX - stageBox.left + offset;
-    const below = event.clientY - stageBox.top + offset;
-    const top = below + tooltip.offsetHeight < stageBox.height - edge
-      ? below : below - tooltip.offsetHeight - offset * 2;
-    tooltip.style.left = `${Math.max(edge, Math.min(stageBox.width - tooltip.offsetWidth - edge, left))}px`;
-    tooltip.style.top = `${Math.max(edge, top)}px`;
+    return closest || drawing.areas.find(a => a.code && context.isPointInPath(a.path, x, y, 'evenodd'));
   }
 
-  viewport.addEventListener('scroll', () => clearInspection(detail), {passive: true});
+  function inspect(event) {
+    if (drag || !drawing) return;
+    const hit = findArea(event);
+    if (!hit) {
+      clearInspection();
+      return;
+    }
+    const country = hit.country || hit.code;
+    if (event.type === 'click' && scope === 'world' && regions.has(country)) {
+      changeView(country);
+      return;
+    }
+    if (event.type === 'click' && hit.country) {
+      selected = hit.code;
+      picker.value = selected;
+      status.textContent = summaryText();
+    }
+    if (hit.code !== active) {
+      active = hit.code;
+      paint();
+      tooltip.querySelector('strong').textContent = hit.country ? `${hit.name}, ${country}` : names.of(country);
+      tooltip.querySelector('span').textContent = describe(hit);
+    }
+    tooltip.hidden = false;
+    const box = stage.getBoundingClientRect();
+    const left = Math.min(event.clientX - box.left + 12, box.width - tooltip.offsetWidth - 6);
+    const below = event.clientY - box.top + 14;
+    const top = below + tooltip.offsetHeight < box.height - 6 ? below : below - tooltip.offsetHeight - 28;
+    tooltip.style.left = `${Math.max(6, left)}px`;
+    tooltip.style.top = `${Math.max(6, top)}px`;
+  }
+
+  function changeView(next) {
+    scope = next;
+    selected = undefined;
+    panel.style.setProperty('--map-ratio', ratios[scope]);
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.dataset.view === scope));
+    }
+    const name = regions.has(scope) ? names.of(scope) : 'World';
+    canvas.setAttribute('aria-label', `${name} visitor map`);
+    updateSummary();
+    setZoom(1);
+  }
+
+  function updateSummary() {
+    const parts = regions.get(scope);
+    picker.hidden = !parts;
+    picker.replaceChildren();
+    if (parts) {
+      const prompt = {CN: 'Select a province or region', US: 'Select a state or D.C.', CA: 'Select a province or territory'};
+      picker.add(new Option(prompt[scope], ''));
+      for (const part of parts) {
+        const label = hasRegions ? `${part.name} · ${visitLabel(part.views)}` : part.name;
+        picker.add(new Option(label, part.code));
+      }
+      picker.value = selected || '';
+    }
+    legend.hidden = !hasSummary || (parts ? !parts.some(r => r.views) : !total);
+    status.textContent = summaryText();
+  }
+
+  picker.addEventListener('change', () => {
+    selected = picker.value;
+    clearInspection();
+    status.textContent = summaryText();
+    paint();
+    if (zoom === 1 || !selected) return;
+    const area = drawing.areas.find(a => a.code === selected);
+    viewport.scrollLeft = area.x / drawing.unit - viewport.clientWidth / 2;
+    viewport.scrollTop = area.y / drawing.unit - viewport.clientHeight / 2;
+  });
+  for (const button of buttons) {
+    button.addEventListener('click', () => changeView(button.dataset.view));
+  }
+  canvas.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'touch') inspect(event);
+  });
+  canvas.addEventListener('click', inspect);
+  canvas.addEventListener('pointerleave', event => {
+    if (event.pointerType !== 'touch') clearInspection();
+  });
+  viewport.addEventListener('scroll', clearInspection, {passive: true});
 
   function setZoom(next) {
-    clearInspection(detail);
-    const positionX = (viewport.scrollLeft + viewport.clientWidth / 2) / enlarged.clientWidth;
-    const positionY = (viewport.scrollTop + viewport.clientHeight / 2) / enlarged.clientHeight;
+    clearInspection();
+    const positionX = (viewport.scrollLeft + viewport.clientWidth / 2) / canvas.clientWidth;
+    const positionY = (viewport.scrollTop + viewport.clientHeight / 2) / canvas.clientHeight;
     zoom = Math.max(1, Math.min(4, next));
-    enlarged.style.width = `${zoom * 100}%`;
-    drawMap(detail);
-    viewport.scrollLeft = positionX * enlarged.clientWidth - viewport.clientWidth / 2;
-    viewport.scrollTop = positionY * enlarged.clientHeight - viewport.clientHeight / 2;
+    canvas.style.width = `${zoom * 100}%`;
+    makeDrawing();
+    viewport.scrollLeft = positionX * canvas.clientWidth - viewport.clientWidth / 2;
+    viewport.scrollTop = positionY * canvas.clientHeight - viewport.clientHeight / 2;
     zoomLevel.value = `${zoom * 100}%`;
     zoomOut.disabled = zoom === 1;
     zoomReset.disabled = zoom === 1;
@@ -239,25 +357,17 @@
     viewport.toggleAttribute('data-zoomed', zoom > 1);
   }
 
-  function resizeMaps() {
-    clearInspection(overview);
-    drawMap(overview);
-    if (dialog.open) {
-      clearInspection(detail);
-      drawMap(detail);
-    }
-  }
-
   expand.addEventListener('click', () => {
-    clearInspection(overview);
+    dialog.prepend(card);
     dialog.showModal();
-    enlarged.style.width = '100%';
+    viewport.tabIndex = 0;
     setZoom(1);
   });
   dialog.addEventListener('close', () => {
-    clearInspection(detail);
-    detail.drawing = undefined;
-    expand.focus();
+    panel.prepend(card);
+    viewport.removeAttribute('tabindex');
+    setZoom(1);
+    expand.focus({preventScroll: true});
   });
   zoomOut.addEventListener('click', () => setZoom(zoom - 0.5));
   zoomIn.addEventListener('click', () => setZoom(zoom + 0.5));
@@ -271,75 +381,96 @@
 
   viewport.addEventListener('pointerdown', event => {
     if (zoom === 1 || event.pointerType !== 'mouse' || event.button !== 0) return;
-    clearInspection(detail);
+    clearInspection();
     drag = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
       left: viewport.scrollLeft, top: viewport.scrollTop
     };
-    viewport.setPointerCapture(event.pointerId);
-    viewport.toggleAttribute('data-dragging', true);
   });
   viewport.addEventListener('pointermove', event => {
     if (event.pointerId !== drag?.id) return;
+    if (!viewport.hasPointerCapture(event.pointerId)) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4) return;
+      viewport.setPointerCapture(event.pointerId);
+      viewport.toggleAttribute('data-dragging', true);
+    }
     viewport.scrollLeft = drag.left + drag.x - event.clientX;
     viewport.scrollTop = drag.top + drag.y - event.clientY;
   });
-  viewport.addEventListener('lostpointercapture', () => {
+  function endDrag() {
     drag = undefined;
     viewport.removeAttribute('data-dragging');
-  });
+  }
+  viewport.addEventListener('lostpointercapture', endDrag);
+  viewport.addEventListener('pointerup', endDrag);
+  viewport.addEventListener('pointercancel', endDrag);
+  viewport.addEventListener('pointerleave', endDrag);
 
   async function showGeography() {
-    const geography = fetchJson(panel.dataset.map);
-    const counts = Promise.resolve(recording).then(() => fetchJson(endpoint + '/countries?regions=1'));
-    const [outlines, summary] = await Promise.allSettled([geography, counts]);
-
-    // The original Worker returns a flat array until regional tracking is enabled.
-    const data = summary.status === 'fulfilled' ? summary.value : [];
-    const entries = Array.isArray(data) ? data : data.countries;
-    const regions = new Map();
-    const byCountry = new Map();
-    if (data.regions?.length && panel.dataset.regions) {
-      const labels = await fetchJson(panel.dataset.regions).catch(() => ({}));
-      for (const {country, region, views} of data.regions) {
-        const code = `${country}-${region}`;
-        if (!labels[code]) continue;
-        const [name, longitude, latitude] = labels[code];
-        const item = {code, name, position: [longitude, latitude], views};
-        regions.set(code, item);
-        if (!byCountry.has(country)) byCountry.set(country, []);
-        byCountry.get(country).push(item);
+    const [outlines, boundaries] = await Promise.allSettled([
+      fetchJson(panel.dataset.map), fetchJson(panel.dataset.regions)
+    ]);
+    if (outlines.status !== 'fulfilled' || !context) {
+      stage.hidden = true;
+      status.textContent = 'Map unavailable';
+      return;
+    }
+    for (const [code, polygons, position] of outlines.value) {
+      countries.push({code, position, path: countryPath(polygons), views: 0});
+    }
+    if (boundaries.status === 'fulfilled') {
+      for (const [code, [name, lon, lat, path]] of Object.entries(boundaries.value)) {
+        if (!path) continue;
+        const country = code.slice(0, 2);
+        if (!regions.has(country)) regions.set(country, []);
+        regions.get(country).push({code, name, country, position: [lon, lat], path: new Path2D(path), views: 0});
       }
+      for (const parts of regions.values()) parts.sort((a, b) => a.name.localeCompare(b.name, 'en'));
     }
-    const visits = new Map(entries.map(({country, views}) => [country, views]));
-    if (outlines.status === 'fulfilled') {
-      map = {
-        ...measureOutlines(outlines.value),
-        outlines: outlines.value,
-        visits, regions, byCountry,
-        hasSummary: summary.status === 'fulfilled'
-      };
-      panel.style.setProperty('--map-ratio', map.ratio);
-      resizeMaps();
-      window.addEventListener('resize', resizeMaps, {passive: true});
-      expand.hidden = typeof dialog.showModal !== 'function';
-    } else {
-      overview.canvas.hidden = true;
+    for (const color of palette) {
+      const swatch = document.createElement('i');
+      swatch.style.backgroundColor = color;
+      legend.querySelector('span').append(swatch);
     }
+    for (const button of buttons) {
+      button.disabled = button.dataset.view !== 'world' && !regions.has(button.dataset.view);
+    }
+    expand.hidden = typeof dialog.showModal !== 'function';
+    makeDrawing();
+    window.addEventListener('resize', () => {
+      clearInspection();
+      makeDrawing();
+    }, {passive: true});
 
-    if (summary.status !== 'fulfilled') {
-      status.textContent = 'Visit totals are currently unavailable.';
-      return;
+    try {
+      // An outstanding keepalive POST must not block the map or its summary.
+      if (recording) await Promise.race([recording, new Promise(resolve => setTimeout(resolve, 1500))]);
+      const data = await fetchJson(endpoint + '/countries?regions=1');
+      const entries = Array.isArray(data) ? data : data.countries;
+      for (const {country, views} of entries) {
+        if (!/^[A-Z]{2}$/.test(country) || !Number.isSafeInteger(views) || views <= 0) continue;
+        visits.set(country, views);
+        total += views;
+      }
+      hasSummary = visits.size > 0;
+      hasRegions = Array.isArray(data.regions);
+      const counts = new Map();
+      if (hasRegions) {
+        for (const {country, region, views} of data.regions) {
+          if (Number.isSafeInteger(views) && views > 0) counts.set(`${country}-${region}`, views);
+        }
+      }
+      for (const country of countries) country.views = visits.get(country.code) || 0;
+      for (const parts of regions.values()) {
+        for (const part of parts) part.views = counts.get(part.code) || 0;
+      }
+    } catch {
+      // The map and region selector still work without analytics.
     }
-    if (!entries.length) {
-      status.textContent = 'No country-level visits recorded yet.';
-      return;
-    }
-
-    const total = entries.reduce((sum, {views}) => sum + views, 0);
-    const totalLabel = document.createElement('strong');
-    totalLabel.textContent = format.format(total);
-    status.replaceChildren(totalLabel, total === 1 ? ' visit' : ' visits');
+    loading = false;
+    clearInspection();
+    updateSummary();
+    makeDrawing();
   }
 
   if ('IntersectionObserver' in window) {
