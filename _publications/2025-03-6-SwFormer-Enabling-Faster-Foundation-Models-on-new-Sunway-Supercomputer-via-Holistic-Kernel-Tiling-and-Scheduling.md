@@ -38,8 +38,8 @@ Deep learning's continuous evolution has driven the creation of increasingly lar
 <h2 id="demo">The video demo</h2>
 
 <div style="text-align: center;">
-  <video width="640" height="360" controls
-         poster="/images/swformer-video-cover.png"
+  <video width="640" height="360" controls playsinline preload="none"
+         poster="/images/previews/swformer-video-cover.webp"
          style="display: block; margin: auto; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); border-radius: 8px;">
     <source src="/videos/swFormer_JCST.mp4" type="video/mp4">
     Your browser does not support the video tag.

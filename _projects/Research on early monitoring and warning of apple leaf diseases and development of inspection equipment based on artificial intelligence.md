@@ -38,8 +38,8 @@ rank: 2021
 <h2 id="demo">The demo of detection on the web</h2>
 
 <div style="text-align: center;">
-  <video width="640" height="360" controls
-         poster="/images/apple_disease_thumbnail.jpg"
+  <video width="640" height="360" controls playsinline preload="none"
+         poster="/images/previews/apple_disease_thumbnail.webp"
          style="display: block; margin: auto; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); border-radius: 8px;">
     <source src="/videos/apple_disease_detection_web.mp4" type="video/mp4">
     Your browser does not support the video tag.

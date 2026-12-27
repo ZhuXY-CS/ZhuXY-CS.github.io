@@ -66,8 +66,34 @@
     .research-citation-text { font-size: 15px !important; color: #647381 !important; }
   }
   .bibtex-box { margin-top: 18px; padding: 20px 24px; background: #f3f6f8; border-radius: 7px; }
-  .research-bibtex-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 12px; font-weight: 600; color: #647381; }
-  .bibtex-copy-btn { padding: 7px 13px; background: #175d88; color: #fff; border: 0; border-radius: 4px; font-size: 12px; cursor: pointer; }
+  .research-bibtex-heading, .bibtex-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.375rem 0.875rem;
+    color: #475e70;
+    font-size: 0.875rem;
+    font-weight: 600;
+    [hidden] { display: none !important; }
+  }
+  .bibtex-actions {
+    margin-inline-start: auto;
+    a { display: inline-flex; align-items: center; min-height: 40px; }
+  }
+  .bibtex-status { order: 1; flex-basis: 100%; font-size: 0.8125rem; }
+  .bibtex-status:empty { position: absolute; }
+  .bibtex-copy-btn {
+    padding: 0 0.875rem;
+    min-width: 5rem;
+    min-height: 40px;
+    background: #175d88;
+    color: #fff;
+    border: 0;
+    border-radius: 4px;
+    font: inherit;
+    cursor: pointer;
+    &:hover { background: #124b6e; }
+  }
   .bibtex-content { margin: 16px 0 0; padding: 0; background: transparent; border: 0; color: #344452; font-size: 12px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 @media (max-width: 767px) {

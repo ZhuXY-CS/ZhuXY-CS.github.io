@@ -1,0 +1,17 @@
+{% comment %}The publication front matter lists authors in publication order, separated by commas.{% endcomment %}
+<meta name="citation_title" content="{{ page.title | strip_html | escape_once }}">
+{% assign citation_authors = page.authors | strip_html | split: "," %}
+{% for author_name in citation_authors %}
+  <meta name="citation_author" content="{{ author_name | strip | escape_once }}">
+{% endfor %}
+{% if page.date %}<meta name="citation_publication_date" content="{{ page.date | date: '%Y' }}">{% endif %}
+{% if page.venue and page.badge_class == "badge-conference" %}
+  <meta name="citation_conference_title" content="{{ page.venue | remove_first: 'In the proceedings of ' | escape_once }}">
+{% elsif page.venue %}
+  <meta name="citation_journal_title" content="{{ page.venue | escape_once }}">
+{% endif %}
+{% if page.doi %}
+  {% assign doi = page.doi | split: '/doi/' | last | remove_first: 'https://doi.org/' %}
+  <meta name="citation_doi" content="{{ doi | escape_once }}">
+{% endif %}
+{% if page.paperurl %}<meta name="citation_pdf_url" content="{{ page.paperurl | absolute_url | escape_once }}">{% endif %}
